@@ -1,10 +1,11 @@
-# .gitlab-ci.yml
 variables:
   TF_WORKING_DIR: "environments/dev"
   TF_VERSION: "1.8.0"
 
 default:
-  image: hashicorp/terraform:${TF_VERSION}
+  image:
+    name: hashicorp/terraform:${TF_VERSION}
+    entrypoint: [""]
 
 stages:
   - validate
@@ -13,10 +14,9 @@ stages:
 
 .terraform_base: &terraform_base
   before_script:
-    - export ARM_CLIENT_ID=${TF_VAR_client_id}
-    - export ARM_CLIENT_SECRET=${TF_VAR_client_secret}
-    - export ARM_SUBSCRIPTION_ID=${TF_VAR_subscription_id}
-    - export ARM_TENANT_ID=${TF_VAR_tenant_id}
+    - echo "ARM_CLIENT_ID=${ARM_CLIENT_ID}"
+    - echo "ARM_SUBSCRIPTION_ID=${ARM_SUBSCRIPTION_ID}"
+    - echo "ARM_TENANT_ID=${ARM_TENANT_ID}"
     - cd ${TF_WORKING_DIR}
     - terraform init -reconfigure
 
@@ -24,35 +24,24 @@ validate:
   <<: *terraform_base
   stage: validate
   script:
-    - cd ${TF_WORKING_DIR}
     - terraform validate
     - terraform fmt -check -recursive
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
 
 plan:
   <<: *terraform_base
   stage: plan
   script:
-    - cd ${TF_WORKING_DIR}            # ← FIX: heredar directorio no funciona entre before_script y script
     - terraform plan -out=tfplan.binary -input=false
   artifacts:
     paths:
       - ${TF_WORKING_DIR}/tfplan.binary
     expire_in: 1 hour
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
 
 apply:
   <<: *terraform_base
   stage: apply
   script:
-    - cd ${TF_WORKING_DIR}            # ← FIX: ídem
     - terraform apply -auto-approve tfplan.binary
   dependencies:
     - plan
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
   when: manual
