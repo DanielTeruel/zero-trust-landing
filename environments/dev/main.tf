@@ -59,3 +59,4 @@ locals {
     managed_by  = "terraform"
   }
 }
+# pipeline validation test
