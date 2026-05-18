@@ -13,7 +13,13 @@ stages:
   - plan
   - apply
 
-
+.terraform_base: &terraform_base
+  before_script:
+    - echo "ARM_CLIENT_ID=${ARM_CLIENT_ID}"
+    - echo "ARM_SUBSCRIPTION_ID=${ARM_SUBSCRIPTION_ID}"
+    - echo "ARM_TENANT_ID=${ARM_TENANT_ID}"
+    - cd ${TF_WORKING_DIR}
+    - terraform init -reconfigure
 
 validate:
   <<: *terraform_base
