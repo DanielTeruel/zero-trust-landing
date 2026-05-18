@@ -49,6 +49,7 @@ plan:
   stage: plan
   extends: .terraform_base
   script:
+    - cd ${TF_WORKING_DIR}
     - terraform plan
         -var="subscription_id=${TF_VAR_subscription_id}"
         -var="tenant_id=${TF_VAR_tenant_id}"
@@ -57,21 +58,12 @@ plan:
         -out="${TF_PLAN_FILE}"
         -input=false
     - terraform show -json "${TF_PLAN_FILE}" > "${TF_PLAN_JSON}"
-  artifacts:
-    name: "tfplan-${CI_COMMIT_SHORT_SHA}"
-    paths:
-      - ${TF_WORKING_DIR}/${TF_PLAN_FILE}
-      - ${TF_WORKING_DIR}/${TF_PLAN_JSON}
-    expire_in: 7 days
-    reports:
-      terraform: ${TF_WORKING_DIR}/${TF_PLAN_JSON}
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 apply:
   stage: apply
   extends: .terraform_base
   script:
+    - cd ${TF_WORKING_DIR}
     - terraform plan
         -var="subscription_id=${TF_VAR_subscription_id}"
         -var="tenant_id=${TF_VAR_tenant_id}"
@@ -80,12 +72,5 @@ apply:
         -out="${TF_PLAN_FILE}"
         -input=false
     - terraform apply -auto-approve -input=false "${TF_PLAN_FILE}"
-  environment:
-    name: dev
-    url: https://portal.azure.com
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
-  dependencies: []
 
 
