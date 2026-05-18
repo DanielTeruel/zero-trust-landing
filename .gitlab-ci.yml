@@ -1,0 +1,82 @@
+# .gitlab-ci.yml
+# Zero-Trust Landing — Terraform pipeline
+# Plan on every MR | Apply (manual) on merge to main
+
+image: hashicorp/terraform:1.7.5
+
+variables:
+  TF_WORKING_DIR: "environments/dev"
+  TF_PLAN_FILE:   "tfplan.binary"
+  TF_PLAN_JSON:   "tfplan.json"
+
+stages:
+  - validate
+  - plan
+  - apply
+
+cache:
+  key: "terraform-$CI_COMMIT_REF_SLUG"
+  paths:
+    - ${TF_WORKING_DIR}/.terraform/
+
+.terraform_base:
+  before_script:
+    - cd ${TF_WORKING_DIR}
+    - terraform init
+        -backend-config="resource_group_name=rg-tfstate-ztl"
+        -backend-config="storage_account_name=satfstateztl"
+        -backend-config="container_name=tfstate"
+        -backend-config="key=dev.terraform.tfstate"
+        -input=false
+
+validate:
+  stage: validate
+  extends: .terraform_base
+  script:
+    - terraform validate
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+plan:
+  stage: plan
+  extends: .terraform_base
+  script:
+    - terraform plan
+        -var="subscription_id=${TF_VAR_subscription_id}"
+        -var="tenant_id=${TF_VAR_tenant_id}"
+        -var="client_id=${TF_VAR_client_id}"
+        -var="client_secret=${TF_VAR_client_secret}"
+        -out="${TF_PLAN_FILE}"
+        -input=false
+    - terraform show -json "${TF_PLAN_FILE}" > "${TF_PLAN_JSON}"
+  artifacts:
+    name: "tfplan-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - ${TF_WORKING_DIR}/${TF_PLAN_FILE}
+      - ${TF_WORKING_DIR}/${TF_PLAN_JSON}
+    expire_in: 7 days
+    reports:
+      terraform: ${TF_WORKING_DIR}/${TF_PLAN_JSON}
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+apply:
+  stage: apply
+  extends: .terraform_base
+  script:
+    - terraform plan
+        -var="subscription_id=${TF_VAR_subscription_id}"
+        -var="tenant_id=${TF_VAR_tenant_id}"
+        -var="client_id=${TF_VAR_client_id}"
+        -var="client_secret=${TF_VAR_client_secret}"
+        -out="${TF_PLAN_FILE}"
+        -input=false
+    - terraform apply -auto-approve -input=false "${TF_PLAN_FILE}"
+  environment:
+    name: dev
+    url: https://portal.azure.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  dependencies: []
