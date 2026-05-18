@@ -13,7 +13,10 @@ stages:
   - plan
   - apply
 
-
+.terraform_base: &terraform_base
+  before_script:
+    - cd ${TF_WORKING_DIR}
+    - terraform init -reconfigure
 
 validate:
   <<: *terraform_base
