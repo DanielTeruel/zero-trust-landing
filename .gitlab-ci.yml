@@ -2,7 +2,9 @@
 # Zero-Trust Landing — Terraform pipeline
 # Plan on every MR | Apply (manual) on merge to main
 
-image: hashicorp/terraform:1.7.5
+image:
+  name: hashicorp/terraform:1.7.5
+  entrypoint: [""]
 
 variables:
   TF_WORKING_DIR: "environments/dev"
@@ -80,3 +82,4 @@ apply:
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
   dependencies: []
+
