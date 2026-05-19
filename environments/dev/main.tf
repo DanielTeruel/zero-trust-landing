@@ -108,3 +108,5 @@ module "compute" {
 
   depends_on = [module.networking, module.identity]
 }
+
+ssh_public_key = var.vm_ssh_public_key

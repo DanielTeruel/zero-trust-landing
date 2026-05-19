@@ -33,3 +33,8 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "ssh_public_key" {
+  description = "Public SSH key for VM admin user"
+  type        = string
+}
