@@ -64,3 +64,47 @@ locals {
 # pipeline validation test
 
 # retry after identity verification
+
+# ─── Log Analytics Workspace ──────────────────────────────────────────────────
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "law-${var.project}-${var.environment}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+
+  tags = local.tags
+}
+
+
+# ─── Defender for Cloud ───────────────────────────────────────────────────────
+
+# Plan Servers P1 sobre la suscripción
+resource "azurerm_security_center_subscription_pricing" "servers" {
+  tier          = "Standard"
+  resource_type = "VirtualMachines"
+  subplan       = "P1"
+}
+
+# Conectar el workspace de Log Analytics como destino de datos de Defender
+resource "azurerm_security_center_workspace" "main" {
+  scope        = "/subscriptions/${var.subscription_id}"
+  workspace_id = azurerm_log_analytics_workspace.main.id
+}
+
+# ─── Compute Module ───────────────────────────────────────────────────────────
+module "compute" {
+  source = "../../modules/compute"
+
+  project             = var.project
+  environment         = var.environment
+  location            = var.location
+  resource_group_name = azurerm_resource_group.main.name
+
+  subnet_id           = module.networking.subnet_ids["snet-workloads"]
+  managed_identity_id = module.identity.managed_identity_id
+  law_id              = azurerm_log_analytics_workspace.main.id
+  tags                = local.tags
+
+  depends_on = [module.networking, module.identity]
+}
