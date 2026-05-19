@@ -100,6 +100,7 @@ module "compute" {
   environment         = var.environment
   location            = var.location
   resource_group_name = azurerm_resource_group.main.name
+  ssh_public_key = var.vm_ssh_public_key
 
   subnet_id           = module.networking.subnet_ids["snet-workloads"]
   managed_identity_id = module.identity.managed_identity_id
@@ -108,5 +109,3 @@ module "compute" {
 
   depends_on = [module.networking, module.identity]
 }
-
-ssh_public_key = var.vm_ssh_public_key
