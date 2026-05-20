@@ -111,6 +111,6 @@ module "compute" {
 }
 
 import {
-  to = azurerm_role_assignment.terraform_operator
+  to = module.identity.azurerm_role_assignment.terraform_operator
   id = "/subscriptions/e6715b57-fcfb-4f50-9b7f-53d94ca72561/providers/Microsoft.Authorization/roleAssignments/531e02e6b01f4a9c981044db50c42dc7"
 }
