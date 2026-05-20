@@ -109,3 +109,10 @@ module "compute" {
 
   depends_on = [module.networking, module.identity]
 }
+
+resource "azurerm_role_assignment" "terraform_operator" {
+  name                 = "6b31594f-38db-464d-ab7e-33e1a39a8fcc"
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
