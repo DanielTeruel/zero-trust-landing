@@ -92,20 +92,3 @@ resource "azurerm_security_center_workspace" "main" {
   workspace_id = azurerm_log_analytics_workspace.main.id
 }
 
-# ─── Compute Module ───────────────────────────────────────────────────────────
-module "compute" {
-  source = "../../modules/compute"
-
-  project             = var.project
-  environment         = var.environment
-  location            = var.location
-  resource_group_name = azurerm_resource_group.main.name
-  ssh_public_key      = var.vm_ssh_public_key
-
-  subnet_id           = module.networking.subnet_ids["snet-workloads"]
-  managed_identity_id = module.identity.managed_identity_id
-  law_id              = azurerm_log_analytics_workspace.main.id
-  tags                = local.tags
-
-  depends_on = [module.networking, module.identity]
-}
