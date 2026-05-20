@@ -60,18 +60,6 @@ resource "azurerm_linux_virtual_machine" "main" {
   }
 }
 
-# ─── AAD Login Extension ──────────────────────────────────────────────────────
-# Permite hacer `az ssh vm` autenticado con Entra ID en lugar de clave SSH
-resource "azurerm_virtual_machine_extension" "aad_login" {
-  name                       = "AADSSHLoginForLinux"
-  virtual_machine_id         = azurerm_linux_virtual_machine.main.id
-  publisher                  = "Microsoft.Azure.ActiveDirectory"
-  type                       = "AADSSHLoginForLinux"
-  type_handler_version       = "1.0"
-  auto_upgrade_minor_version = true
-  tags                       = var.tags
-}
-
 # ─── Azure Monitor Agent (AMA) ────────────────────────────────────────────────
 resource "azurerm_virtual_machine_extension" "ama" {
   name                       = "AzureMonitorLinuxAgent"
