@@ -34,13 +34,13 @@ resource "azurerm_key_vault_secret" "db_password" {
 }
 
 # Obtiene el objeto ID de quien ejecuta Terraform (tú, localmente)
-data "azurerm_client_config" "current" {}
+# data "azurerm_client_config" "current" {}
 
 # Tu usuario también puede gestionar secretos (necesario para el terraform apply)
 
-resource "azurerm_role_assignment" "terraform_operator" {
-  name                 = "5db84a34-5bdf-474b-8696-44a7a4d43771"
-  scope                = azurerm_key_vault.main.id
-  role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = data.azurerm_client_config.current.object_id
-}
+# resource "azurerm_role_assignment" "terraform_operator" {
+#  name                 = "5db84a34-5bdf-474b-8696-44a7a4d43771"
+#  scope                = azurerm_key_vault.main.id
+#  role_definition_name = "Key Vault Secrets Officer"
+#  principal_id         = data.azurerm_client_config.current.object_id
+#}
