@@ -41,4 +41,14 @@ resource "azurerm_role_assignment" "terraform_operator" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = data.azurerm_client_config.current.object_id
+
+  lifecycle {
+    ignore_changes        = all
+    create_before_destroy = false
+  }
+}
+
+import {
+  to = azurerm_role_assignment.terraform_operator
+  id = "/subscriptions/e6715b57-fcfb-4f50-9b7f-53d94ca72561/providers/Microsoft.Authorization/roleAssignments/531e02e6b01f4a9c981044db50c42dc7"
 }
