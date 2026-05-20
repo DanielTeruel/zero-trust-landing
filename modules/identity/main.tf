@@ -47,3 +47,10 @@ resource "azurerm_role_assignment" "terraform_operator" {
     create_before_destroy = false
   }
 }
+
+resource "azurerm_role_assignment" "terraform_operator" {
+  name                 = "5db84a34-5bdf-474b-8696-44a7a4d43771"
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
