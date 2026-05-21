@@ -110,3 +110,13 @@ module "compute" {
   depends_on = [module.networking, module.identity]
 }
 
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  law_id              = azurerm_log_analytics_workspace.main.id
+  law_workspace_id    = azurerm_log_analytics_workspace.main.workspace_id
+  alert_email         = var.alert_email
+  tags                = local.tags
+}
