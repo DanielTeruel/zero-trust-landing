@@ -96,7 +96,6 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "keyvault_sensitive_op
       | project TimeGenerated,
                 OperationName,
                 ResultSignature,
-                identity_claim_oid_g,
                 CallerIPAddress,
                 ResourceId
     QUERY
@@ -141,7 +140,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "nsg_rule_change" {
       AzureActivity
       | where CategoryValue == "Administrative"
       | where ResourceProviderValue == "MICROSOFT.NETWORK"
-      | where ResourceType == "NETWORKSECURITYGROUPS"
+      | where ResourceId contains "NETWORKSECURITYGROUPS"
       | where OperationNameValue has_any ("write", "delete")
       | where ActivityStatusValue == "Success"
       | project TimeGenerated,
