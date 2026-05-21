@@ -167,3 +167,66 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "nsg_rule_change" {
 
   tags = var.tags
 }
+
+# -------------------------------------------------------
+# Diagnostic Setting — Key Vault → LAW
+# -------------------------------------------------------
+
+resource "azurerm_monitor_diagnostic_setting" "keyvault" {
+  name                       = "ds-kv-ztl-dev"
+  target_resource_id         = var.keyvault_id
+  log_analytics_workspace_id = var.law_id
+
+  enabled_log {
+    category = "AuditEvent"
+  }
+
+  metric {
+    category = "AllMetrics"
+    enabled  = false
+  }
+}
+
+# -------------------------------------------------------
+# Diagnostic Setting — Entra ID SigninLogs → LAW
+# Requiere azurerm_aad_diagnostic_setting (preview)
+# -------------------------------------------------------
+resource "azurerm_monitor_aad_diagnostic_setting" "entra" {
+  name                       = "ds-entra-ztl-dev"
+  log_analytics_workspace_id = var.law_id
+
+  enabled_log {
+    category = "SignInLogs"
+    retention_policy {
+      enabled = false
+      days    = 0
+    }
+  }
+
+  enabled_log {
+    category = "AuditLogs"
+    retention_policy {
+      enabled = false
+      days    = 0
+    }
+  }
+}
+
+# -------------------------------------------------------
+# Diagnostic Setting — AzureActivity (suscripción) → LAW
+# -------------------------------------------------------
+resource "azurerm_monitor_diagnostic_setting" "activity_log" {
+  name                       = "ds-activity-ztl-dev"
+  target_resource_id         = "/subscriptions/${var.subscription_id}"
+  log_analytics_workspace_id = var.law_id
+
+  enabled_log { category = "Administrative" }
+  enabled_log { category = "Security" }
+  enabled_log { category = "Alert" }
+  enabled_log { category = "Policy" }
+
+  metric {
+    category = "AllMetrics"
+    enabled  = false
+  }
+}

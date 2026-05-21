@@ -28,3 +28,13 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "keyvault_id" {
+  description = "Resource ID del Key Vault"
+  type        = string
+}
+
+variable "subscription_id" {
+  description = "Azure Subscription ID"
+  type        = string
+}

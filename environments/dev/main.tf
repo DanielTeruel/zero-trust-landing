@@ -118,5 +118,7 @@ module "monitoring" {
   law_id              = azurerm_log_analytics_workspace.main.id
   law_workspace_id    = azurerm_log_analytics_workspace.main.workspace_id
   alert_email         = var.alert_email
+  keyvault_id         = module.identity.key_vault_id
+  subscription_id     = var.subscription_id
   tags                = local.tags
 }
