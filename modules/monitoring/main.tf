@@ -140,11 +140,12 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "nsg_rule_change" {
       AzureActivity
       | where CategoryValue == "Administrative"
       | where ResourceProviderValue == "MICROSOFT.NETWORK"
-      | where ResourceId contains "NETWORKSECURITYGROUPS"
+      | where OperationNameValue contains "NETWORKSECURITYGROUPS"
       | where OperationNameValue has_any ("write", "delete")
-      | where ActivityStatusValue == "Success"
+      | where ActivityStatusValue in ("Success", "Failure")
       | project TimeGenerated,
                 OperationNameValue,
+                ActivityStatusValue,
                 Caller,
                 CallerIpAddress,
                 ResourceGroup,
