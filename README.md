@@ -1,93 +1,169 @@
-# zero-trust-landing
+![Zero-Trust Landing Zone Banner](./docs/cover.png)
 
+![Status](https://img.shields.io/badge/Status-Complete-green)
+![Terraform](https://img.shields.io/badge/IaC-Terraform%20Modular-7B42BC?logo=terraform)
+![Azure](https://img.shields.io/badge/Azure-francecentral-0078D4?logo=microsoft-azure)
+![CI/CD](https://img.shields.io/badge/CI%2FCD-GitLab%20Pipelines-FC6D26?logo=gitlab)
+![AZ-104](https://img.shields.io/badge/Microsoft-AZ--104%20Certified-0078D4?logo=microsoft)
+![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
+# Zero-Trust Landing Zone — Azure Security Lab
 
-## Getting started
+End-to-end Zero Trust architecture on Azure built as a hands-on security portfolio project — modular Terraform IaC, GitLab CI/CD pipeline, identity-first access control, network segmentation, and automated KQL-based threat detection.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Overview
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+I designed and deployed a complete Zero Trust environment on Azure from scratch using **Terraform modular IaC** — covering identity with Managed Identity and Key Vault RBAC, network segmentation with VNet/NSGs and DenyAll baselines, a hardened Linux VM with encryption at host, full observability via Log Analytics and Defender for Cloud, and automated security alerting with three KQL scheduled query rules.
 
-## Add your files
+The entire infrastructure is reproducible from a single `terraform apply` and was deployed through a **GitLab CI/CD pipeline** with validate → plan → manual apply stages.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture
 
-```
-cd existing_repo
-git remote add origin https://gitlab.com/danielteruel1/zero-trust-landing.git
-git branch -M main
-git push -uf origin main
-```
+| Component | Resource | Config |
+|---|---|---|
+| Resource Group | `rg-ztl-dev` | francecentral |
+| Identity | `mi-ztl-dev` User Assigned Managed Identity | Key Vault Secrets User role |
+| Key Vault | `kv-ztl-dev` | RBAC enabled, purge protection, soft delete 7d |
+| Secret | `db-password` | Accessible only via Managed Identity |
+| VNet | `vnet-ztl-dev` 10.0.0.0/16 | 3 subnets |
+| NSGs | Per subnet | DenyAll inbound + outbound baseline |
+| VM | `vm-ztl-dev` Ubuntu 22.04 B2ms | SSH key only, encryption_at_host, AMA installed |
+| Log Analytics | `law-ztl-dev` | 30d retention, Defender for Cloud connected |
+| Defender for Cloud | Servers P1 | Connected to LAW |
+| Alert Rules | 3 KQL scheduled queries | Brute force, Key Vault ops, NSG changes |
+| CI/CD | GitLab Pipeline | validate → plan → apply (manual on main) |
+| Terraform state | Azure Blob Storage | `rg-tfstate-ztl` |
 
-## Integrate with your tools
+### Network Segmentation
 
-* [Set up project integrations](https://gitlab.com/danielteruel1/zero-trust-landing/-/settings/integrations)
+| Subnet | CIDR | Service Endpoints |
+|---|---|---|
+| snet-workloads | 10.0.1.0/24 | Microsoft.KeyVault, Microsoft.Storage |
+| snet-private-endpoints | 10.0.2.0/24 | — |
+| snet-management | 10.0.3.0/24 | — |
 
-## Collaborate with your team
+## Repository Structure
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| Path | Contents |
+|---|---|
+| [environments/dev](./environments/dev/) | Root Terraform config — provider, modules, LAW, Defender |
+| [modules/identity](./modules/identity/) | Managed Identity, Key Vault, RBAC role assignments |
+| [modules/networking](./modules/networking/) | VNet, subnets, NSGs with DenyAll baseline, associations |
+| [modules/compute](./modules/compute/) | Linux VM, NIC, AMA extension, encryption at host |
+| [modules/monitoring](./modules/monitoring/) | Action Group, 3 KQL alert rules, Diagnostic Settings |
+| [docs](./docs/) | Architecture decisions, KQL queries |
 
-## Test and Deploy
+## Security Controls Implemented
 
-Use the built-in continuous integration in GitLab.
+### Identity & Access
+- User Assigned Managed Identity with least-privilege RBAC (`Key Vault Secrets User` only)
+- Key Vault with RBAC authorization mode — no legacy access policies
+- Purge protection enabled — accidental deletion cannot be reversed without retention period
+- Entra ID Conditional Access: MFA required + geo-blocking
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+### Network
+- VNet segmented into workloads, private-endpoints and management subnets
+- NSG DenyAll inbound and outbound on every subnet as Zero Trust baseline
+- Service Endpoints scoped to Key Vault and Storage on workloads subnet only
 
-***
+### Compute
+- SSH key authentication only — password auth disabled
+- `encryption_at_host = true` — covers OS disk, data disk and cache
+- Azure Monitor Agent (AMA) installed — logs shipped to LAW
 
-# Editing this README
+### Observability & Threat Detection
+Three KQL scheduled query rules active in Azure Monitor:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+| Alert | Table | Trigger |
+|---|---|---|
+| Brute Force Login | SigninLogs | 5+ failed logins same user/IP in 10 min |
+| Key Vault Sensitive Ops | AzureDiagnostics | SecretSet / SecretDelete / SecretPurge / VaultPatch |
+| NSG Rule Change | AzureActivity | write or delete on NETWORKSECURITYGROUPS |
 
-## Suggestions for a good README
+Diagnostic Settings configured for Key Vault, Entra ID SigninLogs/AuditLogs and subscription Activity Log → all flowing to LAW.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## CI/CD Pipeline (GitLab)
+validate → plan → apply (manual gate on main)
 
-## Name
-Choose a self-explaining name for your project.
+- Terraform image `hashicorp/terraform:1.8.0`
+- Credentials injected via GitLab CI/CD variables (`ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_SUBSCRIPTION_ID`, `ARM_TENANT_ID`)
+- No secrets in code or `.tfvars` files — all sensitive variables marked `sensitive = true` in Terraform
+- `tfplan.binary` artifact passed from plan to apply stage
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Key Design Decisions
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+**Why User Assigned Managed Identity instead of Service Principal with secrets?**
+Managed Identity eliminates credential rotation entirely. No client secrets, no expiry, no leakage risk. The VM authenticates to Key Vault via its assigned identity — zero secrets in code or environment variables.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+**Why RBAC on Key Vault instead of Access Policies?**
+Access Policies are legacy and vault-scoped — they cannot be audited via Azure Policy as cleanly. RBAC uses standard Azure role assignments, visible in IAM, auditable in AzureActivity logs, and consistent with least-privilege across all Azure resources.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+**Why DenyAll outbound on NSGs?**
+True Zero Trust networking baseline — nothing leaves a subnet unless explicitly permitted. In a production scenario, allowlist rules would be added per workload need (HTTPS to specific endpoints, etc.). The lab intentionally keeps the baseline strict.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+**Why `encryption_at_host` instead of Customer Managed Keys (CMK)?**
+CMK via Disk Encryption Set requires additional Key Vault key permissions and a registered feature flag — viable in production but adds complexity beyond the lab scope. `encryption_at_host` covers OS disk, data disk and cache with platform-managed keys and requires no external DES resource.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+**Why three separate Diagnostic Settings?**
+Each log source (Key Vault, Entra ID, Activity Log) has a different resource scope and category set. Combining them is not possible — each requires its own `azurerm_monitor_diagnostic_setting` or `azurerm_monitor_aad_diagnostic_setting` resource.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Real Incidents Debugged During Build
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+These are production-equivalent problems encountered and resolved during the lab:
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+| Problem | Root Cause | Fix |
+|---|---|---|
+| `terraform apply` fails on Key Vault secret | Operator missing `Key Vault Secrets Officer` role | Added role assignment for Terraform SP before secret resource |
+| VM provisioning fails with EncryptionAtHost error | Feature not registered on subscription | `az feature register --namespace Microsoft.Compute --name EncryptionAtHost` + provider re-register |
+| AMA extension failing silently | NSG DenyAll blocking outbound to Azure Monitor endpoints | Confirmed expected in lab — AMA requires outbound allowlist in production |
+| Purge protection conflict on re-deploy | KV soft-deleted but purge protection prevents immediate recreate | `purge_soft_delete_on_destroy = true` in provider features block |
+| GitLab pipeline auth failure | ARM_CLIENT_SECRET missing from CI/CD variables | Added all four ARM_ vars to GitLab project settings |
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## What I Built
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+- Modular Terraform IaC — 4 modules (identity, networking, compute, monitoring) composable per environment
+- Zero Trust network baseline — DenyAll NSGs, subnet segmentation, Service Endpoints
+- Hardened Linux VM — no password auth, encryption at host, AMA telemetry
+- Key Vault with RBAC and Managed Identity — no secrets in code, no manual rotation
+- Conditional Access policy — MFA + geo-blocking via Entra ID
+- Defender for Cloud P1 connected to Log Analytics
+- Three KQL scheduled alert rules covering brute force, KV ops and NSG changes
+- Diagnostic Settings for all relevant log sources → LAW
+- GitLab CI/CD pipeline with manual apply gate on main branch
 
-## License
-For open source projects, say how it is licensed.
+## Technologies
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+**Azure:** Entra ID, Conditional Access, Managed Identity, Key Vault, VNet, NSG, Linux VM, Azure Monitor Agent, Log Analytics Workspace, Defender for Cloud, Azure Monitor, Scheduled Query Rules, Diagnostic Settings, Azure Activity Log
+
+**IaC:** Terraform 1.8, modular structure, remote state in Azure Blob Storage
+
+**CI/CD:** GitLab CI/CD, hashicorp/terraform Docker image, artifact passing between stages
+
+**Query Language:** KQL (SigninLogs, AzureDiagnostics, AzureActivity)
+
+**Certification:** Microsoft Certified: Azure Administrator Associate (AZ-104)
+
+## Status
+
+- [x] Resource Group and tagging strategy
+- [x] Managed Identity with least-privilege Key Vault RBAC
+- [x] Key Vault — RBAC mode, purge protection, secret provisioned
+- [x] VNet with 3 subnets and Service Endpoints
+- [x] NSGs — DenyAll inbound + outbound baseline on all subnets
+- [x] Linux VM — SSH only, encryption at host, AMA installed
+- [x] Log Analytics Workspace — 30d retention
+- [x] Defender for Cloud Servers P1 connected to LAW
+- [x] Diagnostic Settings — Key Vault, Entra ID, Activity Log → LAW
+- [x] KQL Alert Rule 1 — Brute force login detection
+- [x] KQL Alert Rule 2 — Key Vault sensitive operations
+- [x] KQL Alert Rule 3 — NSG rule modifications
+- [x] GitLab CI/CD pipeline — validate → plan → apply (manual gate)
+- [x] Terraform remote state in Azure Blob Storage
+- [x] Documentation — design decisions and incident log
+
+---
+
+## Contact
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0077B5?logo=linkedin)](https://www.linkedin.com/in/dteruelt/)
+[![GitHub](https://img.shields.io/badge/GitHub-Profile-181717?logo=github)](https://github.com/DanielTeruel)
